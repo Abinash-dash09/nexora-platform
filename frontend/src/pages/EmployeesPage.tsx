@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Plus, UserX, Eye, X, Lock, Download } from 'lucide-react';
+import { Search, Plus, UserX, Eye, X, Lock, Download, Users } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { SkeletonRows } from '../components/Skeleton';
+import { EmptyState } from '../components/EmptyState';
 
 export const EmployeesPage: React.FC = () => {
   const { user } = useAuth();
@@ -131,7 +133,7 @@ export const EmployeesPage: React.FC = () => {
             </thead>
             <tbody className="divide-y">
               {isLoading ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-400">Loading employees...</td></tr>
+                <SkeletonRows rows={7} cols={7} />
               ) : data?.items?.map((emp: any) => {
                 const initials = emp.fullName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase();
                 return (
@@ -182,6 +184,18 @@ export const EmployeesPage: React.FC = () => {
                   </tr>
                 );
               })}
+              {!isLoading && data?.items?.length === 0 && (
+                <tr>
+                  <td colSpan={7}>
+                    <EmptyState
+                      icon={Users}
+                      title="No employees found"
+                      hint="Try a different search or department filter."
+                      action={{ label: 'Clear search', onClick: () => { setSearch(''); setDepartmentId(''); } }}
+                    />
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

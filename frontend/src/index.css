@@ -1141,3 +1141,353 @@ html.dark .recharts-pie-sector path {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   UI upgrades v2: cursor glow, animated border, micro-interactions,
+   toasts, skeletons, command palette, empty states, page transitions
+   ========================================================================== */
+
+/* ---- cursor glow: an orange spotlight that follows the pointer over cards ---- */
+html .nexora-card,
+html.dark .nexora-card {
+  background-image: radial-gradient(260px circle at var(--mx, -400px) var(--my, -400px), #f9731622, transparent 62%);
+}
+html.dark .nexora-card {
+  background-image: radial-gradient(260px circle at var(--mx, -400px) var(--my, -400px), #f973162e, transparent 62%);
+}
+
+/* ---- animated gradient border on clickable cards ---- */
+@property --ang {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes nx-spin-ang {
+  to {
+    --ang: 360deg;
+  }
+}
+button.nexora-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--ang), transparent 0 55%, #fdba74 72%, #f97316 86%, #c2410c 94%, transparent);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+  animation: nx-spin-ang 3.2s linear infinite;
+}
+button.nexora-card:hover::after {
+  opacity: 1;
+}
+
+/* ---- micro-interactions ---- */
+.nexora-btn-primary:active,
+.nexora-btn-secondary:active {
+  transform: scale(0.95);
+}
+.nx-icon svg,
+.nx-iconbtn svg {
+  transition: transform 0.35s var(--ease);
+}
+.nx-icon:hover svg,
+.nx-iconbtn:hover svg {
+  transform: rotate(14deg) scale(1.12);
+}
+.nx-bell:hover svg {
+  animation: nx-bell 0.7s var(--ease);
+}
+@keyframes nx-bell {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(18deg); }
+  40% { transform: rotate(-14deg); }
+  60% { transform: rotate(9deg); }
+  80% { transform: rotate(-5deg); }
+}
+.nx-link svg {
+  transition: transform 0.3s var(--ease);
+}
+.nx-link:hover svg {
+  transform: translateX(3px) scale(1.1);
+}
+
+/* ---- live pulse dot ---- */
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #22c55e;
+  vertical-align: middle;
+}
+.live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: nx-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.live-dot.orange {
+  background: #f97316;
+}
+@keyframes nx-ping {
+  75%, 100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* ---- page transition (applied to the routed content wrapper) ---- */
+.page-enter {
+  animation: nx-page-in 0.45s var(--ease) backwards;
+}
+@keyframes nx-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ---- skeleton shimmer ---- */
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #fde6d2 0%, #fff4ea 45%, #fde6d2 90%);
+  background-size: 220% 100%;
+  animation: nx-shimmer 1.4s ease-in-out infinite;
+}
+html.dark .skeleton {
+  background: linear-gradient(90deg, #2a211b 0%, #3a2c22 45%, #2a211b 90%);
+  background-size: 220% 100%;
+}
+@keyframes nx-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+/* ---- toasts ---- */
+.nx-toasts {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100vw - 36px));
+  pointer-events: none;
+}
+.nx-toast {
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 14px 14px;
+  border-radius: 14px;
+  background: #fffdfb;
+  border: 1px solid var(--line);
+  color: #1f1a17;
+  box-shadow: 0 14px 34px #c2410c26;
+  animation: nx-toast-in 0.45s var(--ease) both;
+}
+html.dark .nx-toast {
+  background: #1e1814;
+  color: #fff1e6;
+}
+.nx-toast-success { color: #ea580c; }
+.nx-toast-success span { color: #1f1a17; }
+html.dark .nx-toast-success span { color: #fff1e6; }
+.nx-toast-error { color: #c63a14; }
+.nx-toast-error span { color: #1f1a17; }
+html.dark .nx-toast-error span { color: #fff1e6; }
+.nx-toast-x { opacity: 0.5; color: inherit; }
+.nx-toast-x:hover { opacity: 1; }
+.nx-toast-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, #ffb066, #f97316);
+  transform-origin: left;
+  animation: nx-toast-bar 3.8s linear forwards;
+}
+.nx-tick path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: nx-draw 0.5s 0.2s ease forwards;
+}
+@keyframes nx-toast-in {
+  from { opacity: 0; transform: translateX(40px) scale(0.96); }
+}
+@keyframes nx-toast-bar {
+  to { transform: scaleX(0); }
+}
+@keyframes nx-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---- command palette ---- */
+.nx-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 16px 0;
+  background: #1f1a1766;
+  backdrop-filter: blur(4px);
+  animation: nx-fade 0.2s ease both;
+}
+.nx-palette {
+  width: min(600px, 100%);
+  border-radius: 18px;
+  background: #fffdfb;
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 80px #c2410c40;
+  overflow: hidden;
+  animation: nx-pop 0.3s var(--ease) both;
+}
+html.dark .nx-palette {
+  background: #1a1410;
+  color: #fff1e6;
+}
+.nx-palette-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.nx-palette-input input {
+  flex: 1;
+  background: transparent;
+  outline: none;
+  font-size: 15px;
+}
+.nx-palette kbd {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: #86695a;
+  margin-right: 4px;
+}
+.nx-palette-list {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+}
+.nx-palette-group {
+  padding: 10px 10px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a98c7c;
+}
+.nx-palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  transition: background 0.15s, transform 0.15s;
+}
+.nx-palette-item.is-active {
+  background: linear-gradient(90deg, #fff1e6, #ffe3cc);
+  transform: translateX(3px);
+}
+html.dark .nx-palette-item.is-active {
+  background: linear-gradient(90deg, #2a1d14, #3a2616);
+}
+.nx-palette-ico {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #f9731620;
+  color: #f97316;
+}
+.nx-palette-foot {
+  display: flex;
+  gap: 16px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: #a98c7c;
+}
+@keyframes nx-fade {
+  from { opacity: 0; }
+}
+@keyframes nx-pop {
+  from { opacity: 0; transform: translateY(-14px) scale(0.97); }
+}
+
+/* ---- empty state ---- */
+.nx-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 44px 16px;
+  text-align: center;
+}
+.nx-empty-art {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+}
+.nx-empty-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  color: #fff;
+  background: linear-gradient(135deg, #ffa24d, #f97316 60%, #ea580c);
+  box-shadow: 0 10px 24px #f9731644;
+  animation: nx-float 3.2s ease-in-out infinite;
+}
+.nx-empty-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 2px solid #f9731640;
+  animation: nx-ring 2.6s ease-out infinite;
+}
+.nx-empty-ring.r2 {
+  animation-delay: 1.3s;
+}
+@keyframes nx-float {
+  50% { transform: translateY(-6px); }
+}
+@keyframes nx-ring {
+  from { transform: scale(0.6); opacity: 1; }
+  to { transform: scale(1.35); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .skeleton, .live-dot::after, .nx-empty-icon, .nx-empty-ring,
+  button.nexora-card::after, .nx-toast, .nx-toast-bar {
+    animation: none !important;
+  }
+}

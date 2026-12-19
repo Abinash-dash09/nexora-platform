@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Clock, CalendarDays, Wallet, CheckSquare,
@@ -8,6 +8,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { NexoraLogo } from '../components/NexoraLogo';
 import { Backdrop } from '../components/Backdrop';
+import { CommandPalette } from '../components/CommandPalette';
 import { useAuth, UserRole } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
@@ -47,6 +48,19 @@ export const AppLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Ctrl+K / Cmd+K opens the command palette
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const { data: notifications = [] } = useQuery({
     queryKey: ['notifications'],
@@ -166,7 +180,7 @@ export const AppLayout: React.FC = () => {
                 }}
                 placeholder="Search employees..."
               />
-              <kbd>⌘K</kbd>
+              <kbd onClick={() => setPaletteOpen(true)} className="cursor-pointer" title="Open command palette">Ctrl K</kbd>
             </div>
 
             <button
@@ -204,9 +218,13 @@ export const AppLayout: React.FC = () => {
         </header>
 
         <main className="nx-content">
-          <Outlet />
+          <div key={location.pathname} className="page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={visibleNav} />
 
       {/* Right-side profile drawer */}
       {profileOpen && (

@@ -57,6 +57,26 @@ function init() {
     }).observe(document.getElementById('root')!, { childList: true, subtree: true })
   }
 
+  /* ---------- cursor glow: tell each card where the pointer is ---------- */
+  if (!reduce) {
+    let glowRaf = 0
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (glowRaf) return
+        glowRaf = requestAnimationFrame(() => {
+          glowRaf = 0
+          const card = (e.target as HTMLElement | null)?.closest?.('.nexora-card') as HTMLElement | null
+          if (!card) return
+          const r = card.getBoundingClientRect()
+          card.style.setProperty('--mx', e.clientX - r.left + 'px')
+          card.style.setProperty('--my', e.clientY - r.top + 'px')
+        })
+      },
+      { passive: true },
+    )
+  }
+
   /* ---------- click / tap ring ---------- */
   if (!reduce) {
     document.addEventListener(

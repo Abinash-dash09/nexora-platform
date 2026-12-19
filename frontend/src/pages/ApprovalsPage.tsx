@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, XCircle, MessageSquare } from 'lucide-react';
+import { CheckCircle2, XCircle, MessageSquare, Inbox } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../components/Toast';
+import { EmptyState } from '../components/EmptyState';
+import { SkeletonCard } from '../components/Skeleton';
 
 const PRIORITY_BADGE: Record<string, string> = {
   CRITICAL: 'bg-red-500/20 text-red-500 border border-red-500/30',
@@ -29,6 +32,7 @@ function formatValue(val: unknown): string {
 export const ApprovalsPage: React.FC = () => {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const toast = useToast();
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
 
   const { data: approvals = [], isLoading } = useQuery({
@@ -39,7 +43,12 @@ export const ApprovalsPage: React.FC = () => {
   const decideMut = useMutation({
     mutationFn: ({ id, status, note }: { id: string; status: string; note?: string }) =>
       api.patch(`/approvals/${id}/decide`, { status, note }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['approvals'] }),
+    onSuccess: (_res, vars) => {
+      qc.invalidateQueries({ queryKey: ['approvals'] });
+      const verb = vars.status === 'APPROVED' ? 'approved' : vars.status === 'REJECTED' ? 'rejected' : 'updated';
+      toast.success(`Request ${verb}`);
+    },
+    onError: () => toast.error('Could not save the decision. Please try again.'),
   });
 
   const canDecide = user && ['SUPER_ADMIN', 'HR_ADMIN', 'PAYROLL_ADMIN', 'DEPARTMENT_MANAGER'].includes(user.role);
@@ -64,9 +73,14 @@ export const ApprovalsPage: React.FC = () => {
 
       <div className="space-y-3">
         {isLoading ? (
-          <div className="nexora-card p-6 text-sm text-slate-400">Loading approvals...</div>
+          <>
+            <SkeletonCard />
+            <SkeletonCard />
+          </>
         ) : approvals.length === 0 ? (
-          <div className="nexora-card p-8 text-center text-sm text-slate-400">No approval requests found for this filter.</div>
+          <div className="nexora-card">
+            <EmptyState icon={Inbox} title="You're all caught up" hint="No approval requests match this filter." />
+          </div>
         ) : (
           approvals.map((ap: any) => (
             <div key={ap.id} className="nexora-card p-5 flex flex-wrap items-start justify-between gap-4">

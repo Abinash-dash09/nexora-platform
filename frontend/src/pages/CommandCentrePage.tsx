@@ -36,6 +36,8 @@ import {
 } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
+import { CountUp } from '../components/CountUp';
+import { SkeletonCard } from '../components/Skeleton';
 
 const TREND_DATA = [
   { day: '5 Dec', rate: 90.2 },
@@ -73,7 +75,7 @@ export const CommandCentrePage: React.FC = () => {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="nexora-card p-5 h-32 animate-pulse" />
+          <SkeletonCard key={i} />
         ))}
       </div>
     );
@@ -184,11 +186,14 @@ export const CommandCentrePage: React.FC = () => {
                   <Icon className="w-3.5 h-3.5" />
                 </span>
                 <span>{k.label}</span>
+                {k.label === 'Present today' && <span className="live-dot ml-auto" title="Live" />}
               </div>
 
               <div className="mt-4 flex items-end justify-between gap-3">
                 <div>
-                  <div className="text-3xl font-bold tracking-tight">{k.value}</div>
+                  <div className="text-3xl font-bold tracking-tight">
+                    <CountUp value={Number(k.value) || 0} />
+                  </div>
                   <div className="text-[11px] text-slate-400 mt-1">{k.sub}</div>
                 </div>
                 <div className="w-20 h-10 shrink-0">
@@ -352,10 +357,15 @@ export const CommandCentrePage: React.FC = () => {
               className="nexora-card p-4 text-left hover:border-[#F97316]/60 transition-all"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">{k.label}</span>
+                <span className="text-xs text-slate-400">
+                  {k.label === 'Active AI Investigations' && <span className="live-dot orange mr-2" />}
+                  {k.label}
+                </span>
                 <Icon className="w-4 h-4 text-[#F97316]" />
               </div>
-              <div className="text-2xl font-bold mt-2">{k.value}</div>
+              <div className="text-2xl font-bold mt-2">
+                <CountUp value={Number(k.value) || 0} />
+              </div>
             </button>
           );
         })}

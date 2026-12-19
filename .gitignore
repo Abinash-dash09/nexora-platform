@@ -6,6 +6,7 @@ __pycache__/
 venv/
 
 # Environment
+.env
 .env.local
 .env.*.local
 
