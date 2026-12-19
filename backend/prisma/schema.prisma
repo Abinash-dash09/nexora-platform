@@ -1,0 +1,605 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  HR_ADMIN
+  PAYROLL_ADMIN
+  DEPARTMENT_MANAGER
+  EMPLOYEE
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  SUSPENDED
+  TERMINATED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  HALF_DAY
+  ON_LEAVE
+  MISSING_CLOCK_OUT
+  FLAGGED
+}
+
+enum ExceptionSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum CaseStatus {
+  OPEN
+  INVESTIGATING
+  AWAITING_RESPONSE
+  AWAITING_APPROVAL
+  ESCALATED
+  RESOLVED
+  CLOSED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CLARIFICATION_REQUESTED
+}
+
+enum AutonomyLevel {
+  LEVEL_1_OBSERVE
+  LEVEL_2_ASSIST
+  LEVEL_3_CONTROLLED_EXECUTION
+  LEVEL_4_HUMAN_APPROVAL
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  role         Role      @default(EMPLOYEE)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  employeeId   String?   @unique
+  employee     Employee? @relation(fields: [employeeId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  requestedApprovals Approval[]     @relation("ApprovalRequester")
+  assignedApprovals  Approval[]     @relation("ApprovalAssignee")
+  assignedCases      HRCase[]       @relation("CaseOwner")
+
+  @@index([role])
+}
+
+model Department {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  code      String     @unique
+  managerId String?
+  employees Employee[]
+  cases     HRCase[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Location {
+  id               String   @id @default(uuid())
+  name             String   @unique
+  city             String
+  country          String
+  timezone         String   @default("Asia/Kolkata")
+  biometricDevices String[] @default([])
+  employees        Employee[]
+  exceptions       AttendanceException[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Shift {
+  id                   String     @id @default(uuid())
+  name                 String     @unique
+  startTime            String     // HH:mm e.g. "09:00"
+  endTime              String     // HH:mm e.g. "18:00"
+  graceMinutes         Int        @default(15)
+  lateThresholdMinutes Int        @default(15)
+  employees            Employee[]
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+}
+
+model Employee {
+  id               String           @id @default(uuid())
+  employeeCode     String           @unique
+  fullName         String
+  email            String           @unique
+  phone            String?
+  designation      String
+  departmentId     String
+  department       Department       @relation(fields: [departmentId], references: [id])
+  locationId       String
+  location         Location         @relation(fields: [locationId], references: [id])
+  managerId        String?
+  manager          Employee?        @relation("EmployeeManager", fields: [managerId], references: [id])
+  subordinates     Employee[]       @relation("EmployeeManager")
+  shiftId          String
+  shift            Shift            @relation(fields: [shiftId], references: [id])
+  joiningDate      DateTime
+  employmentStatus EmploymentStatus @default(ACTIVE)
+  employmentType   EmploymentType   @default(FULL_TIME)
+  baseSalary       Decimal          @db.Decimal(12, 2)
+  hra              Decimal          @default(0) @db.Decimal(12, 2)
+  allowances       Decimal          @default(0) @db.Decimal(12, 2)
+  standardDeduction Decimal         @default(0) @db.Decimal(12, 2)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  user                 User?
+  attendanceRecords    AttendanceRecord[]
+  attendanceExceptions AttendanceException[]
+  leaveRequests        LeaveRequest[]
+  leaveBalances        LeaveBalance[]
+  payrollRecords       PayrollRecord[]
+  payrollExceptions    PayrollException[]
+  hrCases              HRCase[]
+  approvals            Approval[]
+
+  @@index([departmentId])
+  @@index([locationId])
+  @@index([managerId])
+  @@index([employmentStatus])
+}
+
+model AttendanceRecord {
+  id               String           @id @default(uuid())
+  employeeId       String
+  employee         Employee         @relation(fields: [employeeId], references: [id])
+  date             DateTime         @db.Date
+  clockIn          DateTime?
+  clockOut         DateTime?
+  status           AttendanceStatus @default(PRESENT)
+  source           String           @default("WEB") // WEB, PWA_OFFLINE, BIOMETRIC
+  deviceId         String?
+  offlineEventId   String?          @unique
+  isOfflineSync    Boolean          @default(false)
+  deviceTimestamp  DateTime?
+  serverReceivedAt DateTime         @default(now())
+  flaggedForReview Boolean          @default(false)
+  flagReason       String?
+  lateMinutes      Int              @default(0)
+  overtimeMinutes  Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  exceptions AttendanceException[]
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@index([status])
+  @@index([deviceId])
+}
+
+model AttendanceException {
+  id                 String            @id @default(uuid())
+  employeeId         String
+  employee           Employee          @relation(fields: [employeeId], references: [id])
+  attendanceRecordId String?
+  attendanceRecord   AttendanceRecord? @relation(fields: [attendanceRecordId], references: [id])
+  type               String            // MISSING_CLOCK_OUT, LATE_ARRIVAL, DUPLICATE_EVENT, DEVICE_SYNC_FAILURE, OFFLINE_CONFLICT
+  severity           ExceptionSeverity @default(MEDIUM)
+  status             String            @default("OPEN") // OPEN, INVESTIGATING, RESOLVED, DISMISSED
+  deviceId           String?
+  locationId         String?
+  location           Location?         @relation(fields: [locationId], references: [id])
+  description        String
+  detectedAt         DateTime          @default(now())
+  resolvedAt         DateTime?
+  resolvedBy         String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([type])
+  @@index([status])
+  @@index([deviceId])
+  @@index([locationId])
+  @@index([detectedAt])
+}
+
+model LeaveType {
+  id                 String         @id @default(uuid())
+  name               String         @unique
+  code               String         @unique
+  annualQuota        Int
+  requiresHrApproval Boolean        @default(false)
+  isPaid             Boolean        @default(true)
+  leaveRequests      LeaveRequest[]
+  leaveBalances      LeaveBalance[]
+  createdAt          DateTime       @default(now())
+}
+
+model LeaveRequest {
+  id                String         @id @default(uuid())
+  employeeId        String
+  employee          Employee       @relation(fields: [employeeId], references: [id])
+  leaveTypeId       String
+  leaveType         LeaveType      @relation(fields: [leaveTypeId], references: [id])
+  startDate         DateTime       @db.Date
+  endDate           DateTime       @db.Date
+  daysCount         Decimal        @db.Decimal(4, 1)
+  reason            String
+  status            ApprovalStatus @default(PENDING)
+  managerApprovedBy String?
+  managerApprovedAt DateTime?
+  hrApprovedBy      String?
+  hrApprovedAt      DateTime?
+  rejectionReason   String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+model LeaveBalance {
+  id          String    @id @default(uuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  leaveTypeId String
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id])
+  year        Int
+  allocated   Decimal   @db.Decimal(5, 1)
+  used        Decimal   @default(0) @db.Decimal(5, 1)
+  pending     Decimal   @default(0) @db.Decimal(5, 1)
+  available   Decimal   @db.Decimal(5, 1)
+
+  @@unique([employeeId, leaveTypeId, year])
+}
+
+model PayrollRecord {
+  id              String             @id @default(uuid())
+  employeeId      String
+  employee        Employee           @relation(fields: [employeeId], references: [id])
+  periodStart     DateTime           @db.Date
+  periodEnd       DateTime           @db.Date
+  periodLabel     String             // e.g. "2026-12"
+  grossSalary     Decimal            @db.Decimal(12, 2)
+  totalDeductions Decimal            @db.Decimal(12, 2)
+  overtimePay     Decimal            @default(0) @db.Decimal(12, 2)
+  netSalary       Decimal            @db.Decimal(12, 2)
+  status          String             @default("DRAFT") // DRAFT, VALIDATED, FLAGGED, APPROVED
+  validatedAt     DateTime?
+  approvedBy      String?
+  approvedAt      DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  components PayrollComponent[]
+  exceptions PayrollException[]
+
+  @@unique([employeeId, periodLabel])
+  @@index([periodLabel])
+  @@index([status])
+}
+
+model PayrollComponent {
+  id              String        @id @default(uuid())
+  payrollRecordId String
+  payrollRecord   PayrollRecord @relation(fields: [payrollRecordId], references: [id], onDelete: Cascade)
+  name            String
+  type            String        // EARNING, DEDUCTION
+  amount          Decimal       @db.Decimal(12, 2)
+  description     String?
+}
+
+model PayrollException {
+  id              String            @id @default(uuid())
+  payrollRecordId String
+  payrollRecord   PayrollRecord     @relation(fields: [payrollRecordId], references: [id], onDelete: Cascade)
+  employeeId      String
+  employee        Employee          @relation(fields: [employeeId], references: [id])
+  type            String            // MISSING_ATTENDANCE, UNAPPROVED_LEAVE, UNEXPECTED_SALARY_CHANGE, DUPLICATE_ENTRY, OVERTIME_MISMATCH
+  severity        ExceptionSeverity @default(HIGH)
+  description     String
+  expectedValue   String?
+  actualValue     String?
+  status          String            @default("OPEN") // OPEN, RESOLVED, OVERRIDDEN
+  resolvedBy      String?
+  resolvedAt      DateTime?
+  createdAt       DateTime          @default(now())
+
+  @@index([status])
+  @@index([severity])
+}
+
+model Approval {
+  id                 String         @id @default(uuid())
+  requestType        String         // LEAVE, ATTENDANCE_CORRECTION, PAYROLL_EXCEPTION, AI_ACTION, POLICY_CHANGE, EMPLOYEE_CHANGE
+  entityType         String
+  entityId           String
+  requesterId        String?
+  requester          User?          @relation("ApprovalRequester", fields: [requesterId], references: [id])
+  relatedEmployeeId  String?
+  relatedEmployee    Employee?      @relation(fields: [relatedEmployeeId], references: [id])
+  assignedApproverId String?
+  assignedApprover   User?          @relation("ApprovalAssignee", fields: [assignedApproverId], references: [id])
+  priority           ExceptionSeverity @default(MEDIUM)
+  status             ApprovalStatus @default(PENDING)
+  description        String
+  evidenceJson       Json?
+  decisionNote       String?
+  decidedBy          String?
+  decidedAt          DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([status])
+  @@index([requestType])
+}
+
+model HRCase {
+  id              String            @id @default(uuid())
+  caseNumber      String            @unique
+  title           String
+  category        String            // ATTENDANCE, LEAVE, PAYROLL, GMAIL_REQUEST, ROOT_CAUSE, ONBOARDING, POLICY
+  priority        ExceptionSeverity @default(MEDIUM)
+  status          CaseStatus        @default(OPEN)
+  source          String            @default("AUTOPILOT") // AUTOPILOT, GMAIL, SHERLOCK, MANUAL
+  employeeId      String?
+  employee        Employee?         @relation(fields: [employeeId], references: [id])
+  departmentId    String?
+  department      Department?       @relation(fields: [departmentId], references: [id])
+  assignedOwnerId String?
+  assignedOwner   User?             @relation("CaseOwner", fields: [assignedOwnerId], references: [id])
+  description     String
+  aiSummary       String?
+  resolutionNotes String?
+  resolvedAt      DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  investigations  Investigation[]
+  agentExecutions AgentExecution[]
+  gmailThreads    GmailThread[]
+  gmailMessages   GmailMessage[]
+  auditLogs       AuditLog[]
+
+  @@index([status])
+  @@index([category])
+  @@index([priority])
+}
+
+model Investigation {
+  id               String   @id @default(uuid())
+  hrCaseId         String
+  hrCase           HRCase   @relation(fields: [hrCaseId], references: [id], onDelete: Cascade)
+  agentName        String   @default("InvestigationAgent")
+  status           String   @default("COMPLETED") // IN_PROGRESS, COMPLETED
+  rootCause        String?
+  confidence       Float    @default(0.85)
+  summary          String
+  actionPlanJson   Json?
+  suggestedMessage String?
+  employeeResponse String?
+  startedAt        DateTime @default(now())
+  completedAt      DateTime?
+
+  evidence InvestigationEvidence[]
+}
+
+model InvestigationEvidence {
+  id              String        @id @default(uuid())
+  investigationId String
+  investigation   Investigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  evidenceType    String        // CONFIRMED_DATA, STATISTICAL_PATTERN, AI_INFERENCE, POLICY_REFERENCE
+  source          String
+  title           String
+  detailsJson     Json
+  isConfirmed     Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+}
+
+model AgentExecution {
+  id               String        @id @default(uuid())
+  agentRole        String        // MONITORING, INVESTIGATION, COMMUNICATION, RESOLUTION_COORDINATOR, AUDIT
+  workflowName     String
+  hrCaseId         String?
+  hrCase           HRCase?       @relation(fields: [hrCaseId], references: [id])
+  autonomyLevel    AutonomyLevel @default(LEVEL_2_ASSIST)
+  status           String        @default("COMPLETED") // RUNNING, AWAITING_APPROVAL, COMPLETED, FAILED
+  inputJson        Json?
+  outputJson       Json?
+  requiresApproval Boolean       @default(false)
+  approvedBy       String?
+  error            String?
+  executedAt       DateTime      @default(now())
+
+  @@index([agentRole])
+  @@index([status])
+}
+
+model AgentConfiguration {
+  id                   String        @id @default("default")
+  autonomyLevel        AutonomyLevel @default(LEVEL_2_ASSIST)
+  monitoringEnabled    Boolean       @default(true)
+  autoRemindEnabled    Boolean       @default(true)
+  escalationHours      Int           @default(24)
+  enabledWorkflowsJson Json          @default("{\"missingClockOut\":true,\"leaveReminder\":true,\"payrollCheck\":true,\"gmailTriage\":true}")
+  updatedBy            String?
+  updatedAt            DateTime      @updatedAt
+}
+
+model AutomationRule {
+  id                String                @id @default(uuid())
+  name              String
+  description       String?
+  trigger           String                // ATTENDANCE_EXCEPTION_CREATED, LEAVE_PENDING, PAYROLL_EXCEPTION, GMAIL_RECEIVED
+  conditionsJson    Json
+  actionsJson       Json
+  requiresApproval  Boolean               @default(false)
+  escalationMinutes Int                   @default(1440)
+  isEnabled         Boolean               @default(true)
+  createdBy         String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  executions        AutomationExecution[]
+}
+
+model AutomationExecution {
+  id             String         @id @default(uuid())
+  ruleId         String
+  rule           AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  idempotencyKey String         @unique
+  status         String         // SUCCESS, FAILED, SKIPPED
+  entityType     String
+  entityId       String
+  resultJson     Json?
+  error          String?
+  executedAt     DateTime       @default(now())
+}
+
+model GmailAccount {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  accessTokenEnc  String?
+  refreshTokenEnc String?
+  tokenExpiry     DateTime?
+  historyId       String?
+  lastSyncAt      DateTime?
+  status          String    @default("CONNECTED") // CONNECTED, DISCONNECTED, DEMO_MODE
+  isDemoMode      Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model GmailThread {
+  id               String         @id @default(uuid())
+  gmailThreadId    String         @unique
+  subject          String
+  participantEmail String
+  lastMessageAt    DateTime
+  hrCaseId         String?
+  hrCase           HRCase?        @relation(fields: [hrCaseId], references: [id])
+  messages         GmailMessage[]
+}
+
+model GmailMessage {
+  id             String      @id @default(uuid())
+  gmailMessageId String      @unique
+  threadId       String
+  thread         GmailThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender         String
+  recipient      String
+  subject        String
+  bodySnippet    String
+  bodyText       String
+  receivedAt     DateTime
+  category       String?
+  priority       String?
+  aiSummary      String?
+  extractedJson  Json?
+  suggestedReply String?
+  status         String      @default("UNPROCESSED") // UNPROCESSED, CLASSIFIED, CASE_CREATED, REPLIED, RESOLVED
+  isDemoData     Boolean     @default(false)
+  hrCaseId       String?
+  hrCase         HRCase?     @relation(fields: [hrCaseId], references: [id])
+  createdAt      DateTime    @default(now())
+
+  @@index([category])
+  @@index([status])
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  message    String
+  type       String   @default("INFO") // INFO, WARNING, ACTION_REQUIRED, SUCCESS
+  entityType String?
+  entityId   String?
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+model AuditLog {
+  id                String   @id @default(uuid())
+  actorId           String?
+  actor             User?    @relation(fields: [actorId], references: [id])
+  actorEmail        String
+  actorRole         String
+  action            String
+  entityType        String
+  entityId          String
+  previousValueJson Json?
+  newValueJson      Json?
+  hrCaseId          String?
+  hrCase            HRCase?  @relation(fields: [hrCaseId], references: [id])
+  reason            String?
+  ipAddress         String?
+  createdAt         DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model PolicyDocument {
+  id         String   @id @default(uuid())
+  title      String   @unique
+  category   String
+  version    String   @default("1.0")
+  content    String
+  chunksJson Json?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Simulation {
+  id                 String             @id @default(uuid())
+  name               String
+  scenarioType       String             // LATE_POLICY, OVERTIME_POLICY, SHIFT_CHANGE, SALARY_INCREMENT, LEAVE_POLICY
+  parametersJson     Json
+  effectiveDate      DateTime           @db.Date
+  departmentId       String?
+  status             String             @default("COMPLETED") // DRAFT, COMPLETED, SUBMITTED_FOR_REVIEW
+  createdBy          String
+  submittedForReview Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  results            SimulationResult[]
+}
+
+model SimulationResult {
+  id                   String     @id @default(uuid())
+  simulationId         String
+  simulation           Simulation @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+  baselineTotal        Decimal    @db.Decimal(14, 2)
+  simulatedTotal       Decimal    @db.Decimal(14, 2)
+  differenceTotal      Decimal    @db.Decimal(14, 2)
+  affectedCount        Int
+  departmentImpactJson Json
+  employeeImpactsJson  Json
+  assumptionsJson      Json
+  limitations          String
+  calculatedAt         DateTime   @default(now())
+}

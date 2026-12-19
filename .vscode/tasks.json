@@ -1,0 +1,11 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "1. Start database (Docker)", "type": "shell", "command": "docker compose up -d", "problemMatcher": [] },
+    { "label": "2. Backend: install", "type": "shell", "command": "npm install", "options": { "cwd": "${workspaceFolder}/backend" }, "problemMatcher": [] },
+    { "label": "3. Backend: prisma generate + migrate + seed", "type": "shell", "command": "npx prisma generate; npx prisma migrate deploy; npm run prisma:seed", "options": { "cwd": "${workspaceFolder}/backend" }, "problemMatcher": [] },
+    { "label": "4. Backend: run (port 3001)", "type": "shell", "command": "npm run start:dev", "options": { "cwd": "${workspaceFolder}/backend" }, "isBackground": true, "problemMatcher": [] },
+    { "label": "5. Frontend: install", "type": "shell", "command": "npm install", "options": { "cwd": "${workspaceFolder}/frontend" }, "problemMatcher": [] },
+    { "label": "6. Frontend: run (port 5173)", "type": "shell", "command": "npm run dev", "options": { "cwd": "${workspaceFolder}/frontend" }, "isBackground": true, "problemMatcher": [] }
+  ]
+}

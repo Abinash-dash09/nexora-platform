@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 90" fill="none">
+  <defs>
+    <linearGradient id="light" x2="0" y2="1"><stop stop-color="#fff" /><stop offset="1" stop-color="#ffefd6"/></linearGradient>
+    <linearGradient id="mount"><stop stop-color="#ffe9d6" /><stop offset="1" stop-color="#ffb877"/></linearGradient>
+    <path id="pine" d="M0 0l-4 9h2l-4 7h3l-5 9h7v4h2v-4h7l-5-9h3l-4-7h2z"/>
+  </defs>
+  <circle cx="144" cy="42" r="22" fill="url(#light)"/>
+  <path d="M0 55l18-9 12 4 30-12 14 5 30-9 28 13 30-10 11-6 10 1 25-13v71H0z" fill="#ffe0c4"/>
+  <path d="M0 44l15 2 19 9 17-2 14 2 26-10 9 4 25 4 39-6 17-11 9 3 18-6v57H0z" fill="url(#mount)"/>
+  <path d="M0 49c41 2 50 29 91 23s54-22 75-20 32-9 42-12v50H0" fill="#ff9d4d"/>
+  <path d="M0 59c24-1 40 9 63 16 44 12 82-11 101-8 17 1 28-13 44-12v35H0" fill="#f4801f"/>
+  <path d="M0 74q19-9 56 2c43 16 86-5 102-3 14 0 34-11 50-8v25H0z" fill="#c2410c"/>
+  <g fill="#c2410c"><use href="#pine" transform="translate(14 47) scale(.9)"/><use href="#pine" transform="translate(28 54) scale(.68)"/><use href="#pine" transform="translate(43 63) scale(.55)"/><use href="#pine" transform="translate(188 38) scale(1.2)"/><use href="#pine" transform="translate(174 49) scale(.9)"/><use href="#pine" transform="translate(159 58) scale(.6)"/></g>
+  <g stroke="#ffd2ab" stroke-width="1.2" stroke-linecap="round"><path d="M76 19q4 0 6 3 1-3 6-4M94 10q3 0 5 2 2-3 5-3M99 26q2 0 4 2 1-2 4-3"/></g>
+</svg>
