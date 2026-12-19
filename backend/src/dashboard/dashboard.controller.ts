@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { DashboardService } from './dashboard.service';
 
@@ -13,8 +13,11 @@ export class DashboardController {
 
   @Get('command-centre')
   @UseGuards(JwtAuthGuard)
-  async commandCentre() {
-    return this.dashboardService.getCommandCentre();
+  async commandCentre(
+    @Query('locationId') locationId?: string,
+    @Query('date') date?: string,
+  ) {
+    return this.dashboardService.getCommandCentre({ locationId, date });
   }
 
   @Post('intelligence/ask')

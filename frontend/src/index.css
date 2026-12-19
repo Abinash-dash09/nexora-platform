@@ -1485,9 +1485,39 @@ html.dark .nx-palette-item.is-active {
   to { transform: scale(1.35); opacity: 0; }
 }
 
+.nx-popover {
+  background: #fffffff2;
+  color: var(--ink);
+  border: 1px solid var(--o-200);
+  border-radius: 14px;
+  box-shadow:
+    0 12px 32px #c2410c1f,
+    0 2px 6px #f9731612;
+  backdrop-filter: blur(12px) saturate(1.25);
+  animation: nx-popover-in 0.16s var(--ease);
+}
+html.dark .nx-popover {
+  background: #1e1814f2;
+  color: #f8eee6;
+  border-color: #4a3220;
+  box-shadow:
+    0 14px 36px #00000075,
+    0 2px 8px #00000040;
+}
+@keyframes nx-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-enter, .skeleton, .live-dot::after, .nx-empty-icon, .nx-empty-ring,
-  button.nexora-card::after, .nx-toast, .nx-toast-bar {
+  button.nexora-card::after, .nx-toast, .nx-toast-bar, .nx-popover {
     animation: none !important;
   }
 }
